@@ -1,50 +1,68 @@
-name: Deploy Backend to AWS EB
+name: Backend CI/CD
 
 on:
+  pull_request:
   push:
     branches:
       - main
+    paths:
+      - "backend/**"
+      - ".github/workflows/deploy-backend.yml"
+  workflow_dispatch:
+
+permissions: {}
 
 jobs:
-  deploy-backend:
+  verify:
+    name: ビルドとユニットテスト
     runs-on: ubuntu-latest
-
+    permissions:
+      contents: read
     steps:
-      # リポジトリ取得
-      - name: Checkout source code
-        uses: actions/checkout@v4
+      - name: ソース取得
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # Java セットアップ
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
+      - name: Java 17 をセットアップ
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: 21
-          
-      # ========================
-      # ビルド
-      # ========================
-      - name: Build backend (skip tests)
-        run: mvn -B package -DskipTests --file backend/pom.xml
+          java-version: "17"
+          cache: maven
+          cache-dependency-path: backend/pom.xml
 
-      # ========================
-      # 確認
-      # ========================
-      - name: Check build output
-        run: ls -l backend/target
-        
-      # ========================
-      # zip 化（war + Procfile）
-      # ========================
-      - name: Package backend.zip
+      - name: ビルドとユニットテスト
+        run: mvn -B --file backend/pom.xml "-Dtest=*Test" -Dsurefire.failIfNoSpecifiedTests=false package
+
+      - name: Elastic Beanstalk 用パッケージを作成
         run: |
-          cp backend/Procfile .
           cp backend/target/backend-0.0.1-SNAPSHOT.war backend.war
-          zip -r backend.zip backend.war Procfile
+          cp backend/Procfile Procfile
+          zip -j backend.zip backend.war Procfile
 
-      # 5. EB へデプロイ
-      - name: Deploy backend to EB
-        uses: einaregilsson/beanstalk-deploy@v22
+      - name: デプロイパッケージを保存
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-deploy-package
+          path: backend.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    name: AWS へデプロイ
+    needs: verify
+    if: github.ref == 'refs/heads/main' && vars.AWS_DEPLOY_ENABLED == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - name: デプロイパッケージを取得
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: backend-deploy-package
+
+      - name: Elastic Beanstalk へデプロイ
+        uses: einaregilsson/beanstalk-deploy@27edd8a0ebe8656ac70654372c73f06f7e9a1027 # v22
         with:
           aws_access_key: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws_secret_key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
