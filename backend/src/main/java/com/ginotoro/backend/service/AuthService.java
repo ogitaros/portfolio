@@ -1,10 +1,13 @@
 package com.ginotoro.backend.service;
 
+import java.nio.charset.StandardCharsets;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.ginotoro.backend.dto.LoginUserDto;
 import com.ginotoro.backend.dto.RegisterUserDto;
@@ -32,7 +35,15 @@ public class AuthService {
         this.authenticationManager = authenticationManager;
     }
 
+    @Transactional
     public void signup(RegisterUserDto dto) {
+        if (dto.getPassword().getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new IllegalArgumentException("Password must be at most 72 UTF-8 bytes");
+        }
+        if (userMRepository.existsByEmail(dto.getEmail())) {
+            throw new IllegalArgumentException("Email is already registered");
+        }
+
         UserM user = new UserM();
         user.setEmail(dto.getEmail());
         user.setDisplayName(dto.getDisplayname());

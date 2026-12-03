@@ -14,6 +14,7 @@ import com.ginotoro.backend.service.JwtService;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
 
 import java.util.Map;
 
@@ -53,7 +54,7 @@ public class AuthController {
     private static final Logger log = LoggerFactory.getLogger(AuthController.class);
 
     @PostMapping("/signup")
-    public ResponseEntity<?> register(@RequestBody RegisterUserDto req) {
+    public ResponseEntity<?> register(@Valid @RequestBody RegisterUserDto req) {
         try {
             authService.signup(req);
 
