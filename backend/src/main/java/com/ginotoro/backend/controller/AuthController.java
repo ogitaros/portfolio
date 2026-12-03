@@ -93,22 +93,24 @@ public class AuthController {
 
     @PostMapping("/refresh")
     public ResponseEntity<?> refresh(
-            @CookieValue(value = "refreshToken", required = false) String refreshToken) {
+            @CookieValue(value = "refreshToken", required = false) String refreshToken,
+            HttpServletResponse response) {
         if (refreshToken == null) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("error", "refreshAPI : No refresh token"));
         }
         try {
 
-            String email = jwtService.getEmail(refreshToken);
+            String email = jwtService.consumeRefreshToken(refreshToken);
             String newAccessToken = jwtService.generateAccessToken(email);
+            jwtService.setRefreshToken(email, response);
 
             return ResponseEntity.ok(Map.of("accessToken", newAccessToken));
 
         } catch (ExpiredJwtException e) {
-            log.info("refreshAPI : Access token expired", e);
+            log.info("refreshAPI : Refresh token expired", e);
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(Map.of("error", "refreshAPI : Access token expired"));
+                    .body(Map.of("error", "refreshAPI : Refresh token expired"));
         } catch (JwtException e) {
             log.warn("refreshAPI : Invalid refresh token", e);
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
@@ -122,25 +124,14 @@ public class AuthController {
     }
 
     @GetMapping("/user")
-    public ResponseEntity<?> user(@AuthenticationPrincipal UserDetails userDetails,
-            @CookieValue(value = "refreshToken", required = false) String refreshToken) {
-        boolean accessTokenExists = true;
-
+    public ResponseEntity<?> user(@AuthenticationPrincipal UserDetails userDetails) {
         if (userDetails == null) {
-            if (refreshToken == null) {
-                return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                        .body(Map.of("error", "userAPI : No refresh token"));
-            }
-            accessTokenExists = false;
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("error", "userAPI : Authentication required"));
         }
 
         try {
-            UserM userInfo = new UserM();
-            if (accessTokenExists) {
-                userInfo = authService.getUserInfo(userDetails.getUsername());
-            } else {
-                userInfo = authService.getUserInfo(jwtService.getEmail(refreshToken));
-            }
+            UserM userInfo = authService.getUserInfo(userDetails.getUsername());
             AuthUserDto userDto = new AuthUserDto();
             userDto.setEmail(userInfo.getEmail());
             userDto.setDisplayname(userInfo.getDisplayName());
@@ -165,7 +156,16 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<?> logout(HttpServletResponse response) {
+    public ResponseEntity<?> logout(
+            @CookieValue(value = "refreshToken", required = false) String refreshToken,
+            HttpServletResponse response) {
+        if (refreshToken != null) {
+            try {
+                jwtService.consumeRefreshToken(refreshToken);
+            } catch (JwtException e) {
+                log.debug("logoutAPI : Refresh token was already invalid", e);
+            }
+        }
         jwtService.clearRefreshToken(response);
         return ResponseEntity.ok(Map.of("message", "Logged out"));
     }
