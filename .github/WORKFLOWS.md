@@ -1,8 +1,15 @@
 # GitHub Actions の運用方針
 
-## 実行とデプロイ
+## Pull request の検証
 
-- Pull request では、変更したアプリのビルドと検証だけを実行します。AWSの認証情報は検証ジョブに渡しません。
+- Pull request では、フロントエンドとバックエンドの検証だけを実行します。AWSの認証情報は検証ジョブに渡しません。両workflowはすべてのPull requestで実行し、必須チェックとして設定できるようにします。
+- mainブランチのルールで直接pushを制限し、次のチェックを必須にしてください。
+  - `Backend CI/CD / ビルドとユニットテスト`
+  - `Frontend CI/CD / ビルド検証`
+- バックエンドのCIは、MySQLを必要とする `BackendApplicationTests` を除き、`*Test` に一致するユニットテストを実行します。データベースを使う統合テストを追加するときは、専用のテスト用データベースを用意してください。
+
+## デプロイ設定
+
 - mainへのpushでは、検証が成功した場合にだけデプロイジョブへ進みます。手動実行もmainブランチに限定します。
 - 誤デプロイを防ぐため、リポジトリ変数 `AWS_DEPLOY_ENABLED` が `true` の場合だけデプロイします。この変数はGitHubの「Settings」→「Secrets and variables」→「Actions」→「Variables」で、保護設定を済ませた後に登録してください。未登録ならデプロイは停止します。
 - デプロイジョブは `production` 環境を使います。GitHubの「Settings」→「Environments」で同名の環境を作り、デプロイ可能ブランチをmainに制限し、必須レビュアーを設定してください。レビュアーを設定しない場合、手動承認は有効になりません。
