@@ -11,6 +11,8 @@ import com.ginotoro.backend.entity.UserM;
 @Repository
 public interface UserMRepository extends CrudRepository<UserM, Integer> {
 
+    boolean existsByEmail(String email);
+
     @Query("SELECT u FROM UserM u WHERE u.email = :email AND u.status = '1'")
     Optional<UserM> findActiveByEmail(String email);
 }
