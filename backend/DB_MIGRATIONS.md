@@ -1,11 +1,8 @@
-# Database migrations
+# データベースのマイグレーション
 
-Before deploying a backend version that stores refresh-token sessions, apply
-`src/main/resources/db/manual/001_create_auth_refresh_session.sql` to the
-configured MySQL database. The application uses `spring.jpa.hibernate.ddl-auto=validate`
-and will not create this table automatically.
+refresh-tokenセッションを保存するバックエンドをデプロイする前に、設定済みのMySQLデータベースで
+`src/main/resources/db/manual/001_create_auth_refresh_session.sql` を実行してください。
+`spring.jpa.hibernate.ddl-auto=validate` の設定により、このテーブルはアプリケーション起動時に自動作成されません。
 
-Back up the database before applying the script. The migration is additive and
-does not change existing user or password rows. Existing JWTs do not include a
-token-purpose claim and are rejected by the updated API; users will need to sign
-in again after deployment.
+SQLを適用する前に、データベースをバックアップしてください。このマイグレーションはテーブルを追加するもので、既存のユーザー情報やパスワード行は変更しません。
+既存のJWTにはトークン用途を示すclaimがないため、更新後のAPIでは受け付けられません。デプロイ後、利用者は再ログインする必要があります。
