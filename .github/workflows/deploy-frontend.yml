@@ -2,9 +2,6 @@ name: Frontend CI/CD
 
 on:
   pull_request:
-    paths:
-      - "frontend/**"
-      - ".github/workflows/deploy-frontend.yml"
   push:
     branches:
       - main
