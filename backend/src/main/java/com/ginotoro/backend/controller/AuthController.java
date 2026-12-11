@@ -87,7 +87,7 @@ public class AuthController {
      *
      * @param req ログイン資格情報
      * @param res 更新用Cookieを書き込むHTTPレスポンス
-     * @return ログイン結果。成功時はアクセストークン、資格情報が無効な場合は401、
+     * @return ログイン結果。成功時は200でアクセストークンを返し、資格情報が無効な場合は401、
      *         その他の処理失敗時は500を返します。
      */
     @PostMapping("/login")
@@ -119,8 +119,8 @@ public class AuthController {
      *
      * @param refreshToken リクエストに含まれる更新用Cookie。未設定の場合があります。
      * @param response 新しい更新用Cookieを書き込むHTTPレスポンス
-     * @return 更新結果。成功時はアクセストークン、トークンの期限切れ時は401、
-     *         未設定または無効なトークンの場合は403を返します。
+     * @return 更新結果。成功時は200でアクセストークンを返し、期限切れ時は401、
+     *         未設定または無効なトークンの場合は403、その他の処理失敗時は500を返します。
      */
     @PostMapping("/refresh")
     public ResponseEntity<?> refresh(
@@ -158,7 +158,8 @@ public class AuthController {
      * 認証済みユーザーの情報と新しいアクセストークンを返します。
      *
      * @param userDetails 現在の認証ユーザー。認証されていない場合は{@code null}です。
-     * @return ユーザー情報とアクセストークン。認証されていない場合は401を返します。
+     * @return ユーザー情報とアクセストークン。未認証時は401、認証トークンが無効な場合は403、
+     *         その他の処理失敗時は500を返します。
      */
     @GetMapping("/user")
     public ResponseEntity<?> user(@AuthenticationPrincipal UserDetails userDetails) {
@@ -197,7 +198,7 @@ public class AuthController {
      *
      * @param refreshToken リクエストに含まれる更新用Cookie。未設定または無効でも処理を継続します。
      * @param response 更新用Cookieを削除するHTTPレスポンス
-     * @return ログアウト完了メッセージ
+     * @return Cookie削除後に返すログアウト完了メッセージ（HTTP 200）
      */
     @PostMapping("/logout")
     public ResponseEntity<?> logout(
