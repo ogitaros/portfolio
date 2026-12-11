@@ -22,6 +22,10 @@ import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import jakarta.servlet.http.HttpServletResponse;
 
+/**
+ * アクセストークンと更新用トークンの発行、検証およびセッション管理を行います。
+ * 更新用トークンの値はCookieで受け渡し、データベースにはハッシュ値を保存します。
+ */
 @Service
 public class JwtService {
 
@@ -33,16 +37,34 @@ public class JwtService {
     private final ApplicationProperties properties;
     private final RefreshTokenSessionRepository refreshTokenSessionRepository;
 
+    /**
+     * トークン設定と更新用セッションのリポジトリを設定します。
+     *
+     * @param properties JWT署名鍵、有効期限およびCookie設定
+     * @param refreshTokenSessionRepository 更新用セッションの永続化先
+     */
     public JwtService(ApplicationProperties properties,
             RefreshTokenSessionRepository refreshTokenSessionRepository) {
         this.properties = properties;
         this.refreshTokenSessionRepository = refreshTokenSessionRepository;
     }
 
+    /**
+     * 指定したユーザーのアクセストークンを発行します。
+     *
+     * @param email トークンのsubjectに設定するユーザーのメールアドレス
+     * @return 署名済みアクセストークン
+     */
     public String generateAccessToken(String email) {
         return createToken(email, ACCESS_TOKEN_USE, properties.getAccessExpiration());
     }
 
+    /**
+     * 更新用トークンのセッションを保存し、トークンをHttpOnly Cookieに設定します。
+     *
+     * @param email トークンに紐づけるユーザーのメールアドレス
+     * @param response 更新用Cookieを書き込むHTTPレスポンス
+     */
     @Transactional
     public void setRefreshToken(String email, HttpServletResponse response) {
         refreshTokenSessionRepository.deleteExpired(LocalDateTime.now());
@@ -65,6 +87,13 @@ public class JwtService {
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
     }
 
+    /**
+     * 有効な更新用トークンを検証して一度だけ使用し、対応するセッションを失効させます。
+     *
+     * @param token 検証する更新用トークン
+     * @return トークンのsubjectに設定されたユーザーのメールアドレス
+     * @throws JwtException トークンが無効、期限切れ、使用済み、または失効済みの場合
+     */
     @Transactional
     public String consumeRefreshToken(String token) {
         Claims claims = parseToken(token, REFRESH_TOKEN_USE);
@@ -77,10 +106,22 @@ public class JwtService {
         return email;
     }
 
+    /**
+     * 有効なアクセストークンからユーザーのメールアドレスを取得します。
+     *
+     * @param token 検証するアクセストークン
+     * @return トークンのsubjectに設定されたユーザーのメールアドレス
+     * @throws JwtException トークンの署名、有効期限、または用途が無効な場合
+     */
     public String getAccessTokenEmail(String token) {
         return parseToken(token, ACCESS_TOKEN_USE).getSubject();
     }
 
+    /**
+     * 更新用Cookieを無効化するSet-Cookieヘッダーをレスポンスに追加します。
+     *
+     * @param response Cookie削除ヘッダーを書き込むHTTPレスポンス
+     */
     public void clearRefreshToken(HttpServletResponse response) {
         ResponseCookie cookie = ResponseCookie.from(REFRESH_COOKIE_NAME, "")
                 .httpOnly(true)
@@ -92,6 +133,14 @@ public class JwtService {
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
     }
 
+    /**
+     * 用途と有効期限を指定して署名済みJWTを生成します。
+     *
+     * @param email JWTのsubjectに設定するユーザーのメールアドレス
+     * @param tokenUse JWTの用途を示すclaim値
+     * @param expirationMillis 発行時刻からの有効期間（ミリ秒）
+     * @return 署名済みJWT
+     */
     private String createToken(String email, String tokenUse, Long expirationMillis) {
         return Jwts.builder()
                 .subject(email)
@@ -102,6 +151,14 @@ public class JwtService {
                 .compact();
     }
 
+    /**
+     * JWTの署名、有効期限および用途を検証してclaimを返します。
+     *
+     * @param token 検証するJWT
+     * @param expectedTokenUse 期待するJWTの用途
+     * @return 検証済みJWTのclaim
+     * @throws JwtException JWTの署名、有効期限、または用途が無効な場合
+     */
     private Claims parseToken(String token, String expectedTokenUse) {
         Claims claims = Jwts.parser()
                 .verifyWith(properties.getSecretKey())
@@ -114,6 +171,13 @@ public class JwtService {
         return claims;
     }
 
+    /**
+     * トークンをSHA-256でハッシュ化し、16進数文字列に変換します。
+     *
+     * @param token ハッシュ化するトークン
+     * @return SHA-256ダイジェストの16進数表現
+     * @throws IllegalStateException SHA-256アルゴリズムを利用できない場合
+     */
     private String hashToken(String token) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")

@@ -32,6 +32,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
+/**
+ * API経由のユーザー登録、ログイン、トークン更新およびログアウトを処理します。
+ */
 @RestController
 @RequestMapping("/api")
 public class AuthController {
@@ -42,6 +45,13 @@ public class AuthController {
 
     private final AuthenticationManager authenticationManager;
 
+    /**
+     * 認証処理に必要なサービスを設定します。
+     *
+     * @param jwtService JWTの発行と更新を行うサービス
+     * @param authService ユーザー登録とユーザー情報取得を行うサービス
+     * @param authenticationManager ログイン資格情報を検証する認証マネージャー
+     */
     public AuthController(JwtService jwtService,
             AuthService authService,
             AuthenticationManager authenticationManager) {
@@ -52,6 +62,12 @@ public class AuthController {
 
     private static final Logger log = LoggerFactory.getLogger(AuthController.class);
 
+    /**
+     * 新しいユーザーを登録します。
+     *
+     * @param req 登録するユーザーの情報
+     * @return 登録結果。登録成功時は200、登録失敗時は400を返します。
+     */
     @PostMapping("/signup")
     public ResponseEntity<?> register(@RequestBody RegisterUserDto req) {
         try {
@@ -66,11 +82,18 @@ public class AuthController {
         }
     }
 
+    /**
+     * メールアドレスとパスワードを検証し、アクセストークンと更新用Cookieを発行します。
+     *
+     * @param req ログイン資格情報
+     * @param res 更新用Cookieを書き込むHTTPレスポンス
+     * @return ログイン結果。成功時はアクセストークン、資格情報が無効な場合は401、
+     *         その他の処理失敗時は500を返します。
+     */
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginUserDto req, HttpServletResponse res) {
 
         try {
-            // 認証処理
             Authentication authentication = (Authentication) authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(req.getEmail(), req.getPassword()));
             UserDetailsImpl user = (UserDetailsImpl) authentication.getPrincipal();
@@ -91,6 +114,14 @@ public class AuthController {
 
     }
 
+    /**
+     * 更新用Cookieを一度だけ使用してセッションを失効させ、新しいトークンを発行します。
+     *
+     * @param refreshToken リクエストに含まれる更新用Cookie。未設定の場合があります。
+     * @param response 新しい更新用Cookieを書き込むHTTPレスポンス
+     * @return 更新結果。成功時はアクセストークン、トークンの期限切れ時は401、
+     *         未設定または無効なトークンの場合は403を返します。
+     */
     @PostMapping("/refresh")
     public ResponseEntity<?> refresh(
             @CookieValue(value = "refreshToken", required = false) String refreshToken,
@@ -123,6 +154,12 @@ public class AuthController {
 
     }
 
+    /**
+     * 認証済みユーザーの情報と新しいアクセストークンを返します。
+     *
+     * @param userDetails 現在の認証ユーザー。認証されていない場合は{@code null}です。
+     * @return ユーザー情報とアクセストークン。認証されていない場合は401を返します。
+     */
     @GetMapping("/user")
     public ResponseEntity<?> user(@AuthenticationPrincipal UserDetails userDetails) {
         if (userDetails == null) {
@@ -155,6 +192,13 @@ public class AuthController {
 
     }
 
+    /**
+     * 更新用セッションを失効させ、更新用Cookieを削除します。
+     *
+     * @param refreshToken リクエストに含まれる更新用Cookie。未設定または無効でも処理を継続します。
+     * @param response 更新用Cookieを削除するHTTPレスポンス
+     * @return ログアウト完了メッセージ
+     */
     @PostMapping("/logout")
     public ResponseEntity<?> logout(
             @CookieValue(value = "refreshToken", required = false) String refreshToken,

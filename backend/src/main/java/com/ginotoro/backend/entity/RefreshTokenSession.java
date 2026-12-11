@@ -13,6 +13,10 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
 
+/**
+ * 更新用トークンの有効状態を保持するデータベースエンティティです。
+ * トークン本体は保存せず、そのSHA-256ハッシュ値を保存します。
+ */
 @Entity
 @Table(name = "auth_refresh_session")
 @Getter

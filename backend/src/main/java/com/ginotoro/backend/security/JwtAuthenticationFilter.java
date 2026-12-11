@@ -19,6 +19,9 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+/**
+ * Authorizationヘッダーのアクセストークンを検証し、SecurityContextを設定します。
+ */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
@@ -26,6 +29,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
     private final UserDetailsService userDetailsService;
 
+    /**
+     * JWT検証、ユーザー検索および例外処理に必要な依存関係を設定します。
+     *
+     * @param jwtService アクセストークンを検証するサービス
+     * @param userDetailsService ユーザー情報を取得するサービス
+     * @param handlerExceptionResolver フィルター内の例外をHTTPレスポンスへ変換するリゾルバー
+     */
     public JwtAuthenticationFilter(
             JwtService jwtService,
             UserDetailsService userDetailsService,
@@ -35,6 +45,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         this.handlerExceptionResolver = handlerExceptionResolver;
     }
 
+    /**
+     * Bearerトークンを検証し、未認証のリクエストにユーザー認証情報を設定します。
+     *
+     * @param request 処理対象のHTTPリクエスト
+     * @param response 処理対象のHTTPレスポンス
+     * @param filterChain 後続のサーブレットフィルター
+     * @throws ServletException 後続フィルターの処理に失敗した場合
+     * @throws IOException リクエストまたはレスポンスの入出力に失敗した場合
+     */
     @Override
     protected void doFilterInternal(
             HttpServletRequest request,
@@ -42,7 +61,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             FilterChain filterChain) throws ServletException, IOException {
         String authHeader = request.getHeader("Authorization");
 
-        // JWT未保有者
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             filterChain.doFilter(request, response);
             return;
