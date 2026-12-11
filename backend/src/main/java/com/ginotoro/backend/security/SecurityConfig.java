@@ -17,6 +17,9 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import com.ginotoro.backend.config.ApplicationProperties;
 
+/**
+ * JWT認証を使うステートレスなSpring Security設定を構成します。
+ */
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
@@ -26,6 +29,14 @@ public class SecurityConfig {
     private final UserDetailsService userDetailsService;
     private final ApplicationProperties properties;
 
+    /**
+     * 認証プロバイダー、JWTフィルター、ユーザー検索および環境設定を受け取ります。
+     *
+     * @param authenticationProvider ログイン資格情報を検証するプロバイダー
+     * @param jwtAuthenticationFilter リクエストのJWTを検証するフィルター
+     * @param userDetailsService メールアドレスからユーザー情報を取得するサービス
+     * @param properties CORSに使用する環境別設定
+     */
     public SecurityConfig(
             AuthenticationProvider authenticationProvider,
             JwtAuthenticationFilter jwtAuthenticationFilter,
@@ -37,6 +48,13 @@ public class SecurityConfig {
         this.properties = properties;
     }
 
+    /**
+     * 公開エンドポイント、認証要否およびJWTフィルターの順序を設定します。
+     *
+     * @param http Spring SecurityのHTTP設定ビルダー
+     * @return アプリケーションに適用するセキュリティフィルターチェーン
+     * @throws Exception フィルターチェーンの構築に失敗した場合
+     */
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http.csrf(csrf -> csrf.disable())
@@ -44,7 +62,7 @@ public class SecurityConfig {
 
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/health", "/actuator/health", "/actuator/info").permitAll()
-                        .requestMatchers("/api/signup", "/api/login", "/api/refresh").permitAll()
+                        .requestMatchers("/api/signup", "/api/login", "/api/refresh", "/api/logout").permitAll()
                         .anyRequest().authenticated())
                 .userDetailsService(userDetailsService)
                 .sessionManagement(management -> management.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -53,11 +71,15 @@ public class SecurityConfig {
         return http.build();
     }
 
+    /**
+     * 設定済みのオリジンと環境に応じたヘッダーを使ってCORS設定を作成します。
+     *
+     * @return すべてのパスに適用するCORS設定ソース
+     */
     @Bean
     CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
 
-        // 許可URI
         configuration.setAllowedOrigins(List.of(properties.getUri()));
         configuration.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
         if (properties.getEnvironment().equals("prod")) {
@@ -65,7 +87,6 @@ public class SecurityConfig {
         } else {
             configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Requested-With"));
         }
-        // cookieの取得を許可
         configuration.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
